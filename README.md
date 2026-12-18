@@ -1,4 +1,4 @@
-# URL Shortener
+# Nano URL
 
 A full-stack link management application built with React, Express, and MongoDB. Users can create accounts, shorten links, track clicks, and manage their URLs from a responsive dashboard.
 
@@ -37,8 +37,8 @@ MongoDB + Mongoose
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/hazem-ta/url-shortener.git
-cd url-shortener
+git clone https://github.com/hazem-ta/nano-url.git
+cd nano-url
 npm install
 npm --prefix server install
 npm --prefix client install
