@@ -2,6 +2,8 @@
 
 A full-stack link management application built with React, Express, and MongoDB. Users can create accounts, shorten links, track clicks, and manage their URLs from a responsive dashboard.
 
+![Nano URL Dashboard](assets/nano-url.png)
+
 ## Features
 
 - JWT-based registration and login with hashed passwords
