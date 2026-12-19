@@ -48,16 +48,17 @@ npm --prefix client install
 
 ### 2. Configure the applications
 
-Copy `server/.env.example` to `server/.env` and `client/.env.example` to `client/.env`.
+Copy `server/.env.example` to `server/.env` and `client/.env.example` to `client/.env`. `server/.env` and `client/.env` are never committed.
 
 Server configuration:
 
 ```env
 PORT=5000
-MONGO_URI=mongodb://localhost:27017/url-shortener
+MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/nano-url?retryWrites=true&w=majority&appName=nano-url
 JWT_SECRET=replace-with-a-long-random-value
 CLIENT_URL=http://localhost:5173
 ```
+*(Local MongoDB `mongodb://localhost:27017/nano-url` can be used as an optional fallback).*
 
 Client configuration:
 
@@ -65,17 +66,13 @@ Client configuration:
 VITE_API_URL=http://localhost:5000
 ```
 
-`JWT_SECRET` is required. Never commit either `.env` file.
-
 ### 3. Start development
 
-Start MongoDB, then run both applications from the repository root:
+Client runs at `http://localhost:5173`, API runs at `http://localhost:5000`. Start MongoDB (or use Atlas), then run both applications from the repository root:
 
 ```bash
 npm run dev
 ```
-
-The client runs at `http://localhost:5173` and the API at `http://localhost:5000`.
 
 ## API
 
@@ -95,21 +92,34 @@ Authenticated requests send the JWT in the `x-auth-token` header.
 ## Project structure
 
 ```text
-url-shortener/
+nano-url/
 |-- client/                 # React application
-|   `-- src/
-|       |-- context/        # Authentication state and API client
-|       `-- pages/          # Login, registration, and dashboard
+|   |-- src/
+|   |   |-- context/        # Authentication state and API client
+|   |   `-- pages/          # Login, registration, and dashboard
+|   `-- vercel.json           # Vercel SPA routing configuration
 |-- server/                 # Express API
-|   |-- middleware/         # JWT authentication
+|   |-- middleware/         # JWT authentication & validation
 |   |-- models/             # User and URL schemas
 |   `-- routes/             # Authentication and URL routes
+|-- render.yaml             # Render deployment blueprint
 `-- package.json            # Combined development command
 ```
 
 ## Deployment
 
-Deploy the API to a Node.js host with MongoDB Atlas and the client to a static host such as Vercel. Configure the same environment variables through each provider's secret management interface and set `VITE_API_URL` to the public API origin.
+1. **MongoDB Atlas setup**:
+   - Create a dedicated least-privilege database user with `readWrite` permissions scoped to the `nano-url` database.
+   - Configure Network Access allowlist (specific dev/host IPs, or `0.0.0.0/0` for dynamic-IP PaaS hosts like Render/Railway).
+   - Ensure the database name (`/nano-url`) is included in `MONGO_URI` (e.g., `mongodb+srv://<username>:<password>@<cluster>.mongodb.net/nano-url?retryWrites=true&w=majority&appName=nano-url`). Local MongoDB remains available as an optional fallback.
+
+2. **API (`server/`)**:
+   - Deploy to **Render** using the included `render.yaml` Blueprint (or configure a Web Service with root directory `server`, build command `npm install`, start command `npm start`, and health check path `/health`) or deploy to **Railway**.
+   - Set environment variables: `NODE_ENV=production`, `MONGO_URI`, `JWT_SECRET`, and `CLIENT_URL` (the deployed frontend origin; comma-separated origins supported).
+
+3. **Client (`client/`)**:
+   - Deploy to **Vercel** with root directory set to `client` (SPA rewrites are configured in `client/vercel.json`).
+   - Set environment variable `VITE_API_URL` to the deployed API origin.
 
 ## Roadmap
 

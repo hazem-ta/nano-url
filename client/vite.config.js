@@ -7,7 +7,7 @@ export default defineConfig({
   root: '.',
   publicDir: 'public',
   server: {
-    port: 3002,
+    port: 5173,
     host: '0.0.0.0',
     proxy: {
       '/api': {

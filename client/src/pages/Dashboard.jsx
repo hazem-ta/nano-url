@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { useAuth } from '../context/AuthContext'
+import { useState, useEffect, useRef } from 'react'
+import { useAuth, API_URL } from '../context/AuthContext'
 
 export default function Dashboard() {
   const [url, setUrl] = useState('')
@@ -9,8 +9,9 @@ export default function Dashboard() {
   const [copiedId, setCopiedId] = useState(null)
   const [pagination, setPagination] = useState({ page: 1, limit: 10, pages: 1, totalUrls: 0 })
   const { user, logout, apiFetch } = useAuth()
+  const copyTimeoutRef = useRef(null)
 
-  const API_URL = import.meta.env.VITE_API_URL || ''
+  const shortBaseUrl = API_URL || window.location.origin
 
   const fetchUrls = async (page = 1) => {
     try {
@@ -24,6 +25,9 @@ export default function Dashboard() {
 
   useEffect(() => {
     fetchUrls()
+    return () => {
+      clearTimeout(copyTimeoutRef.current)
+    }
   }, [])
 
   const handleSubmit = async (e) => {
@@ -36,7 +40,7 @@ export default function Dashboard() {
         body: JSON.stringify({ originalUrl: url })
       })
       setUrl('')
-      fetchUrls(pagination.page)
+      fetchUrls(1)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -45,29 +49,37 @@ export default function Dashboard() {
   }
 
   const handleDelete = async (id) => {
+    if (!window.confirm('Delete this short URL?')) return
+    setError('')
     try {
       await apiFetch(`/api/urls/${id}`, { method: 'DELETE' })
-      fetchUrls(pagination.page)
+      const nextPage = urls.length === 1 && pagination.page > 1 ? pagination.page - 1 : pagination.page
+      fetchUrls(nextPage)
     } catch (err) {
       setError(err.message)
     }
   }
 
   const copyToClipboard = (shortCode, id) => {
-    const fullUrl = `${API_URL}/${shortCode}`
-    navigator.clipboard.writeText(fullUrl).then(() => {
-      setCopiedId(id)
-      setTimeout(() => setCopiedId(null), 2000)
-    })
+    const fullUrl = `${shortBaseUrl}/${shortCode}`
+    navigator.clipboard.writeText(fullUrl)
+      .then(() => {
+        setCopiedId(id)
+        clearTimeout(copyTimeoutRef.current)
+        copyTimeoutRef.current = setTimeout(() => setCopiedId(null), 2000)
+      })
+      .catch(() => {
+        setError('Failed to copy link to clipboard')
+      })
   }
 
   return (
     <div className="dashboard">
       <header>
-        <h1>URL Shortener</h1>
+        <h1>Nano URL</h1>
         <div className="user-info">
           <span>Welcome, {user.username}</span>
-          <button onClick={logout} className="logout-btn">Logout</button>
+          <button onClick={() => logout()} className="logout-btn">Logout</button>
         </div>
       </header>
 
@@ -108,16 +120,16 @@ export default function Dashboard() {
                 <tbody>
                   {urls.map((u) => (
                     <tr key={u._id}>
-                      <td className="original-url" title={u.originalUrl}>
+                      <td className="original-url" data-label="Original" title={u.originalUrl}>
                         {u.originalUrl.length > 50 ? u.originalUrl.slice(0, 50) + '...' : u.originalUrl}
                       </td>
-                      <td>
-                        <a href={`${API_URL}/${u.shortCode}`} target="_blank" rel="noopener noreferrer">
-                          {`${API_URL}/${u.shortCode}`}
+                      <td data-label="Short">
+                        <a href={`${shortBaseUrl}/${u.shortCode}`} target="_blank" rel="noopener noreferrer">
+                          {`${shortBaseUrl}/${u.shortCode}`}
                         </a>
                       </td>
-                      <td>{u.clicks}</td>
-                      <td className="actions">
+                      <td data-label="Clicks">{u.clicks}</td>
+                      <td className="actions" data-label="Actions">
                         <button onClick={() => copyToClipboard(u.shortCode, u._id)} className="copy-btn">
                           {copiedId === u._id ? 'Copied!' : 'Copy'}
                         </button>

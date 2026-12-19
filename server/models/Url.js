@@ -1,23 +1,48 @@
 const mongoose = require('mongoose');
-const { customAlphabet } = require('nanoid');
 
-const nanoid = customAlphabet('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', 6);
+let nanoidGeneratorPromise;
+const getNanoid = () => {
+  if (!nanoidGeneratorPromise) {
+    nanoidGeneratorPromise = import('nanoid').then(({ customAlphabet }) =>
+      customAlphabet('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', 6)
+    );
+  }
+  return nanoidGeneratorPromise;
+};
 
-const urlSchema = new mongoose.Schema({
-  originalUrl: { type: String, required: true, index: true },
-  shortCode: { type: String, unique: true, index: true },
-  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
-  clicks: { type: Number, default: 0 },
-  createdAt: { type: Date, default: Date.now, index: true }
-});
+const urlSchema = new mongoose.Schema(
+  {
+    originalUrl: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 2048
+    },
+    shortCode: {
+      type: String,
+      unique: true
+    },
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true
+    },
+    clicks: {
+      type: Number,
+      default: 0
+    }
+  },
+  { timestamps: true }
+);
 
 urlSchema.index({ user: 1, createdAt: -1 });
+urlSchema.index({ user: 1, originalUrl: 1 }, { unique: true });
 
-urlSchema.pre('save', function(next) {
+urlSchema.pre('save', async function () {
   if (!this.shortCode) {
+    const nanoid = await getNanoid();
     this.shortCode = nanoid();
   }
-  next();
 });
 
 module.exports = mongoose.model('ShortUrl', urlSchema);

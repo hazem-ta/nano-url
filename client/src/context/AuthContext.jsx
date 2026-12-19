@@ -1,20 +1,32 @@
 import { createContext, useContext, useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 const AuthContext = createContext(null)
 
 export const useAuth = () => useContext(AuthContext)
 
-const API_URL = import.meta.env.VITE_API_URL || ''
+export const API_URL = import.meta.env.VITE_API_URL || ''
+
+const parseResponseBody = async (res) => {
+  const contentType = res.headers.get('content-type') || ''
+  if (contentType.includes('application/json')) {
+    return res.json()
+  }
+  const text = await res.text()
+  return { error: text || `Request failed (${res.status})` }
+}
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const navigate = useNavigate()
 
   const logout = (shouldRedirect = true) => {
+    const redirect = typeof shouldRedirect === 'boolean' ? shouldRedirect : true
     localStorage.removeItem('token')
     setUser(null)
-    if (shouldRedirect && window.location.pathname !== '/login') {
-      window.location.href = '/login'
+    if (redirect && window.location.pathname !== '/login') {
+      navigate('/login', { replace: true })
     }
   }
 
@@ -27,6 +39,13 @@ export const AuthProvider = ({ children }) => {
         .then(async res => {
           if (res.status === 401) {
             logout(false)
+            return null
+          }
+          if (!res.ok) {
+            return null
+          }
+          const contentType = res.headers.get('content-type') || ''
+          if (!contentType.includes('application/json')) {
             return null
           }
           return res.json()
@@ -55,7 +74,7 @@ export const AuthProvider = ({ children }) => {
         ...options.headers
       }
     })
-    const data = await res.json()
+    const data = await parseResponseBody(res)
     if (res.status === 401) {
       logout()
       throw new Error('Session expired')

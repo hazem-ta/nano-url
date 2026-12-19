@@ -1,35 +1,40 @@
 const express = require('express');
-const { body, validationResult, query } = require('express-validator');
+const { body, query } = require('express-validator');
 const mongoose = require('mongoose');
 const ShortUrl = require('../models/Url');
 const auth = require('../middleware/auth');
+const validate = require('../middleware/validate');
 
 const router = express.Router();
+const MAX_RETRIES = 5;
 
-const isValidUrl = (url) => {
+const isValidUrl = (url, disallowedHost = '') => {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return false;
+    }
+    if (disallowedHost && parsed.host.toLowerCase() === disallowedHost.toLowerCase()) {
+      return false;
+    }
+    return true;
   } catch {
     return false;
   }
 };
 
-const validate = (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return res.status(400).json({ errors: errors.array() });
-  }
-  next();
-};
+router.isValidUrl = isValidUrl;
 
 router.post('/',
   auth,
   [
-    body('originalUrl').trim().notEmpty().withMessage('URL is required')
-      .custom((value) => {
-        if (!isValidUrl(value)) {
-          throw new Error('Invalid URL format');
+    body('originalUrl')
+      .trim()
+      .notEmpty().withMessage('URL is required')
+      .isLength({ max: 2048 }).withMessage('URL must be at most 2048 characters')
+      .custom((value, { req }) => {
+        if (!isValidUrl(value, req.get('host'))) {
+          throw new Error('Invalid URL or redirect loop');
         }
         return true;
       })
@@ -39,19 +44,36 @@ router.post('/',
     const { originalUrl } = req.body;
 
     try {
-      let url = await ShortUrl.findOne({ originalUrl, user: req.user });
-
-      if (url) {
-        return res.json(url);
+      const existing = await ShortUrl.findOne({ originalUrl, user: req.user });
+      if (existing) {
+        return res.json(existing);
       }
 
-      url = new ShortUrl({
-        originalUrl,
-        user: req.user
-      });
+      for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
+        try {
+          const url = new ShortUrl({
+            originalUrl,
+            user: req.user
+          });
+          await url.save();
+          return res.status(201).json(url);
+        } catch (err) {
+          if (err.code === 11000) {
+            if (err.keyPattern?.shortCode) {
+              continue;
+            }
+            if (err.keyPattern?.originalUrl || (err.keyPattern?.user && err.keyPattern?.originalUrl)) {
+              const found = await ShortUrl.findOne({ originalUrl, user: req.user });
+              if (found) {
+                return res.json(found);
+              }
+            }
+          }
+          throw err;
+        }
+      }
 
-      await url.save();
-      res.json(url);
+      return res.status(500).json({ error: 'Could not generate a unique short code' });
     } catch (err) {
       console.error(err);
       res.status(500).json({ error: 'Server error' });
@@ -68,8 +90,8 @@ router.get('/',
   validate,
   async (req, res) => {
     try {
-      const page = parseInt(req.query.page) || 1;
-      const limit = parseInt(req.query.limit) || 10;
+      const page = parseInt(req.query.page, 10) || 1;
+      const limit = parseInt(req.query.limit, 10) || 10;
       const skip = (page - 1) * limit;
 
       const urls = await ShortUrl.find({ user: req.user })
@@ -97,24 +119,23 @@ router.get('/',
 );
 
 router.delete('/:id', auth, async (req, res) => {
-    try {
-      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-        return res.status(400).json({ error: 'Invalid URL ID' });
-      }
-
-      const url = await ShortUrl.findOne({ _id: req.params.id, user: req.user });
-
-      if (!url) {
-        return res.status(404).json({ error: 'URL not found' });
-      }
-
-      await url.deleteOne();
-      res.json({ message: 'URL deleted' });
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: 'Server error' });
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid URL ID' });
     }
+
+    const url = await ShortUrl.findOne({ _id: req.params.id, user: req.user });
+
+    if (!url) {
+      return res.status(404).json({ error: 'URL not found' });
+    }
+
+    await url.deleteOne();
+    res.json({ message: 'URL deleted' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
   }
-);
+});
 
 module.exports = router;

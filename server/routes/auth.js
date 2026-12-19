@@ -1,27 +1,25 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { body, validationResult } = require('express-validator');
+const { body } = require('express-validator');
 const User = require('../models/User');
 const auth = require('../middleware/auth');
+const validate = require('../middleware/validate');
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET;
+const DUMMY_PASSWORD_HASH = '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
 
-const validate = (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return res.status(400).json({ errors: errors.array() });
-  }
-  next();
+const emailNormalizeOptions = {
+  gmail_remove_dots: false,
+  gmail_remove_subaddress: false
 };
 
 router.post('/register',
   [
     body('username').trim().isLength({ min: 3, max: 30 }).withMessage('Username must be 3-30 characters')
       .matches(/^[a-zA-Z0-9_]+$/).withMessage('Username can only contain letters, numbers, and underscores'),
-    body('email').trim().isEmail().normalizeEmail().withMessage('Invalid email address'),
-    body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters')
+    body('email').trim().isEmail().normalizeEmail(emailNormalizeOptions).withMessage('Invalid email address'),
+    body('password').isLength({ min: 6, max: 72 }).withMessage('Password must be 6-72 characters')
   ],
   validate,
   async (req, res) => {
@@ -38,17 +36,18 @@ router.post('/register',
         return res.status(400).json({ error: 'Username already taken' });
       }
 
-      const salt = await bcrypt.genSalt(10);
-      const hashedPassword = await bcrypt.hash(password, salt);
-
-      user = new User({ username: username.toLowerCase(), email, password: hashedPassword });
+      user = new User({ username: username.toLowerCase(), email, password });
       await user.save();
 
       const payload = { userId: user.id };
-      const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+      const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '7d' });
 
-      res.json({ token, user: { id: user.id, username: user.username, email: user.email } });
+      res.status(201).json({ token, user: { id: user.id, username: user.username, email: user.email } });
     } catch (err) {
+      if (err.code === 11000) {
+        const message = err.keyPattern?.email ? 'User already exists' : 'Username already taken';
+        return res.status(409).json({ error: message });
+      }
       console.error(err);
       res.status(500).json({ error: 'Server error' });
     }
@@ -57,7 +56,7 @@ router.post('/register',
 
 router.post('/login',
   [
-    body('email').trim().isEmail().normalizeEmail().withMessage('Invalid email address'),
+    body('email').trim().isEmail().normalizeEmail(emailNormalizeOptions).withMessage('Invalid email address'),
     body('password').notEmpty().withMessage('Password is required')
   ],
   validate,
@@ -65,18 +64,19 @@ router.post('/login',
     const { email, password } = req.body;
 
     try {
-      const user = await User.findOne({ email });
+      const user = await User.findOne({ email }).select('+password');
       if (!user) {
+        await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
         return res.status(400).json({ error: 'Invalid credentials' });
       }
 
-      const isMatch = await bcrypt.compare(password, user.password);
+      const isMatch = await user.comparePassword(password);
       if (!isMatch) {
         return res.status(400).json({ error: 'Invalid credentials' });
       }
 
       const payload = { userId: user.id };
-      const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
+      const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '7d' });
 
       res.json({ token, user: { id: user.id, username: user.username, email: user.email } });
     } catch (err) {
@@ -86,13 +86,11 @@ router.post('/login',
   }
 );
 
-router.get('/me', auth, async (req, res) => {
-  try {
-    const user = await User.findById(req.user).select('-password');
-    res.json(user);
-  } catch (err) {
-    res.status(500).json({ error: 'Server error' });
+router.get('/me', auth, (req, res) => {
+  if (!req.currentUser) {
+    return res.status(404).json({ error: 'User not found' });
   }
+  res.json(req.currentUser);
 });
 
 module.exports = router;
