@@ -1,0 +1,54 @@
+:root {
+  /* Color Palette — Editorial Swiss-Utilitarian */
+  --bg: #f7f6f2;
+  --surface: #ffffff;
+  --surface-muted: #efece4;
+  --surface-hover: #f4f2ec;
+  --border: #e2dfd7;
+  --border-strong: #cbc6ba;
+
+  --ink: #121311;
+  --ink-secondary: #41403b;
+  --ink-muted: #5e5d57;
+  --ink-subtle: #828078;
+
+  --accent: #e8491d;
+  --accent-hover: #cf3c13;
+  --accent-soft: #fcece7;
+  --accent-border: #f5bfb0;
+
+  --emerald: #15803d;
+  --emerald-soft: #dcfce7;
+  --amber: #b45309;
+  --amber-soft: #fef3c7;
+  --danger: #b91c1c;
+  --danger-hover: #991b1b;
+  --danger-soft: #fee2e2;
+
+  /* Typography */
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(18, 19, 17, 0.04);
+  --shadow-sm: 0 1px 3px rgba(18, 19, 17, 0.06), 0 1px 2px rgba(18, 19, 17, 0.03);
+  --shadow-md: 0 8px 24px -6px rgba(18, 19, 17, 0.08), 0 2px 6px -2px rgba(18, 19, 17, 0.04);
+  --shadow-lg: 0 20px 50px -12px rgba(18, 19, 17, 0.16), 0 4px 12px -4px rgba(18, 19, 17, 0.06);
+
+  /* Layout */
+  --container-max: 1180px;
+  --app-max: 1160px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 150ms var(--ease-out);
+  --transition-base: 240ms var(--ease-out);
+}

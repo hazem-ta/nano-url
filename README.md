@@ -1,137 +1,81 @@
 # Nano URL
 
-A full-stack link management application built with React, Express, and MongoDB. Users can create accounts, shorten links, track clicks, and manage their URLs from a responsive dashboard.
+A full-stack URL shortener with privacy-first click analytics, built with React, Express, and MongoDB.
 
-![Nano URL Dashboard](assets/nano-url.png)
+## Highlights
 
-## Features
+- **Landing page & workspace** — Editorial landing page, responsive link dashboard, search, sorting, pagination, one-click copy, and slide-over analytics drawer.
+- **Click analytics** — Continuous daily clicks & unique visitors chart, plus referrer, device, browser, OS, and country breakdowns across `7d`, `30d`, and `90d` windows (global and per link).
+- **Privacy-first tracking** — Unique visitors use a salted daily SHA-256 hash; raw IP addresses are never stored.
+- **Hardened backend** — JWT auth, bcrypt hashing, Helmet headers, CORS allowlist, endpoint-specific rate limiting, strict URL/anti-loop validation, non-blocking redirect logging, and graceful shutdown.
 
-- JWT-based registration and login with hashed passwords
-- Authenticated URL creation, listing, and deletion
-- Short-code redirects with click tracking
-- Paginated dashboard and one-click copying
-- Input validation, rate limiting, security headers, and graceful shutdown
-- Responsive React interface
-
-## Architecture
-
-```text
-React + Vite client
-        |
-        | JSON / JWT
-        v
-Express REST API
-        |
-        v
-MongoDB + Mongoose
-```
+## Stack
 
 | Layer | Technology |
 | --- | --- |
-| Client | React 18, Vite, React Router |
-| API | Node.js, Express |
-| Data | MongoDB, Mongoose |
-| Security | JWT, bcrypt, Helmet, rate limiting, validation |
-| IDs | nanoid short codes |
+| Client | React 18, Vite 5, React Router 6 |
+| API | Node.js (>=18), Express 4 |
+| Database | MongoDB, Mongoose 8 |
+| Security | JWT, bcryptjs, Helmet, express-rate-limit, express-validator |
+| IDs | nanoid |
 
-## Run locally
-
-### 1. Clone and install
+## Local Development
 
 ```bash
 git clone https://github.com/hazem-ta/nano-url.git
 cd nano-url
-npm install
-npm --prefix server install
-npm --prefix client install
+npm run install:all
 ```
 
-### 2. Configure the applications
+Create local environment files from the examples (never commit `.env`):
 
-Copy `server/.env.example` to `server/.env` and `client/.env.example` to `client/.env`. `server/.env` and `client/.env` are never committed.
-
-Server configuration:
-
-```env
-PORT=5000
-MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/nano-url?retryWrites=true&w=majority&appName=nano-url
-JWT_SECRET=replace-with-a-long-random-value
-CLIENT_URL=http://localhost:5173
-```
-*(Local MongoDB `mongodb://localhost:27017/nano-url` can be used as an optional fallback).*
-
-Client configuration:
-
-```env
-VITE_API_URL=http://localhost:5000
+```bash
+cp server/.env.example server/.env
+cp client/.env.example client/.env
 ```
 
-### 3. Start development
-
-Client runs at `http://localhost:5173`, API runs at `http://localhost:5000`. Start MongoDB (or use Atlas), then run both applications from the repository root:
+Start both the API (`http://localhost:5000`) and client (`http://localhost:5173`):
 
 ```bash
 npm run dev
 ```
 
-## API
+Useful scripts:
 
-| Method | Endpoint | Authentication | Description |
+```bash
+npm test      # Run backend test suite
+npm run build # Build production frontend bundle
+```
+
+## API Overview
+
+| Method | Endpoint | Auth | Description |
 | --- | --- | --- | --- |
 | `POST` | `/api/auth/register` | No | Create an account |
-| `POST` | `/api/auth/login` | No | Sign in |
-| `GET` | `/api/auth/me` | Yes | Return the current user |
-| `POST` | `/api/urls` | Yes | Create a short URL |
-| `GET` | `/api/urls?page=1&limit=10` | Yes | List the user's URLs |
-| `DELETE` | `/api/urls/:id` | Yes | Delete a URL |
-| `GET` | `/:shortCode` | No | Track a click and redirect |
-| `GET` | `/health` | No | Return API and database status |
+| `POST` | `/api/auth/login` | No | Sign in and receive JWT |
+| `GET` | `/api/auth/me` | Yes | Get current user |
+| `POST` | `/api/urls` | Yes | Create (or reuse) a short URL |
+| `GET` | `/api/urls` | Yes | List links (`page`, `limit`, `search`, `sort`) + summary |
+| `GET` | `/api/urls/:id/analytics` | Yes | Per-link analytics (`range=7d\|30d\|90d`) |
+| `DELETE` | `/api/urls/:id` | Yes | Delete link and its click events |
+| `GET` | `/api/analytics/overview` | Yes | Workspace-wide analytics (`range=7d\|30d\|90d`) |
+| `GET` | `/:shortCode` | No | Record click asynchronously and redirect |
+| `GET` | `/health` | No | API and MongoDB health status |
 
-Authenticated requests send the JWT in the `x-auth-token` header.
-
-## Project structure
-
-```text
-nano-url/
-|-- client/                 # React application
-|   |-- src/
-|   |   |-- context/        # Authentication state and API client
-|   |   `-- pages/          # Login, registration, and dashboard
-|   `-- vercel.json           # Vercel SPA routing configuration
-|-- server/                 # Express API
-|   |-- middleware/         # JWT authentication & validation
-|   |-- models/             # User and URL schemas
-|   `-- routes/             # Authentication and URL routes
-|-- render.yaml             # Render deployment blueprint
-`-- package.json            # Combined development command
-```
+Authenticated endpoints expect the JWT in the `x-auth-token` header.
 
 ## Deployment
 
-1. **MongoDB Atlas setup**:
-   - Create a dedicated least-privilege database user with `readWrite` permissions scoped to the `nano-url` database.
-   - Configure Network Access allowlist (specific dev/host IPs, or `0.0.0.0/0` for dynamic-IP PaaS hosts like Render/Railway).
-   - Ensure the database name (`/nano-url`) is included in `MONGO_URI` (e.g., `mongodb+srv://<username>:<password>@<cluster>.mongodb.net/nano-url?retryWrites=true&w=majority&appName=nano-url`). Local MongoDB remains available as an optional fallback.
-
-2. **API (`server/`)**:
-   - Deploy to **Render** using the included `render.yaml` Blueprint (or configure a Web Service with root directory `server`, build command `npm install`, start command `npm start`, and health check path `/health`) or deploy to **Railway**.
-   - Set environment variables: `NODE_ENV=production`, `MONGO_URI`, `JWT_SECRET`, and `CLIENT_URL` (the deployed frontend origin; comma-separated origins supported).
-
-3. **Client (`client/`)**:
-   - Deploy to **Vercel** with root directory set to `client` (SPA rewrites are configured in `client/vercel.json`).
-   - Set environment variable `VITE_API_URL` to the deployed API origin.
-
-## Roadmap
-
-- Automated API and UI tests
-- Custom aliases and expiration dates
-- Richer analytics and QR codes
-- Password reset and account management
+1. **Database (MongoDB Atlas)**
+   - Create a database user with `readWrite` access to `nano-url` and allowlist your API host IP (or `0.0.0.0/0` for dynamic-IP hosts).
+2. **Backend (`server/` on Render or Railway)**
+   - Use the included `render.yaml` blueprint (root directory `server`, health check `/health`).
+   - Set `NODE_ENV=production`, `TRUST_PROXY=true`, `MONGO_URI`, `JWT_SECRET`, and `CLIENT_URL`.
+3. **Frontend (`client/` on Vercel)**
+   - Set root directory to `client` (`client/vercel.json` handles SPA rewrites and security headers).
+   - Set `VITE_API_URL` to your deployed API origin.
+   - Optionally set `VITE_SHORT_BASE_URL` if you connect a custom short domain to your API.
 
 ## License
 
-[MIT](LICENSE)
-
-## Author
-
-[Hazem Ahmed](https://github.com/hazem-ta)
+[MIT](LICENSE) — Built by [Hazem Ahmed](https://github.com/hazem-ta)

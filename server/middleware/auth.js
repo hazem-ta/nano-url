@@ -9,7 +9,8 @@ const auth = async (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const secret = req.app.get('jwtSecret') || process.env.JWT_SECRET;
+    const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] });
     const user = await User.findById(decoded.userId).select('_id username email createdAt');
 
     if (!user) {
@@ -19,7 +20,7 @@ const auth = async (req, res, next) => {
     req.user = user.id;
     req.currentUser = user;
     next();
-  } catch (err) {
+  } catch {
     res.status(401).json({ error: 'Token is not valid' });
   }
 };

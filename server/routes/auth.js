@@ -14,6 +14,11 @@ const emailNormalizeOptions = {
   gmail_remove_subaddress: false
 };
 
+const signToken = (req, userId) => {
+  const secret = req.app.get('jwtSecret') || process.env.JWT_SECRET;
+  return jwt.sign({ userId }, secret, { algorithm: 'HS256', expiresIn: '7d' });
+};
+
 router.post('/register',
   [
     body('username').trim().isLength({ min: 3, max: 30 }).withMessage('Username must be 3-30 characters')
@@ -39,8 +44,7 @@ router.post('/register',
       user = new User({ username: username.toLowerCase(), email, password });
       await user.save();
 
-      const payload = { userId: user.id };
-      const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '7d' });
+      const token = signToken(req, user.id);
 
       res.status(201).json({ token, user: { id: user.id, username: user.username, email: user.email } });
     } catch (err) {
@@ -75,8 +79,7 @@ router.post('/login',
         return res.status(400).json({ error: 'Invalid credentials' });
       }
 
-      const payload = { userId: user.id };
-      const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '7d' });
+      const token = signToken(req, user.id);
 
       res.json({ token, user: { id: user.id, username: user.username, email: user.email } });
     } catch (err) {

@@ -1,11 +1,14 @@
 {
-  "name": "url-shortener",
+  "name": "nano-url",
   "version": "1.0.0",
-  "description": "URL Shortener Web App",
+  "description": "Full-stack URL shortener with click analytics",
   "scripts": {
-    "server": "cd server && node index.js",
-    "client": "cd client && npm run dev",
-    "dev": "concurrently \"npm run server\" \"npm run client\""
+    "server": "npm --prefix server run dev",
+    "client": "npm --prefix client run dev",
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "build": "npm --prefix client run build",
+    "test": "npm --prefix server test",
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install"
   },
   "devDependencies": {
     "concurrently": "^8.2.0"

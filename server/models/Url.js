@@ -30,12 +30,17 @@ const urlSchema = new mongoose.Schema(
     clicks: {
       type: Number,
       default: 0
+    },
+    lastClickedAt: {
+      type: Date,
+      default: null
     }
   },
   { timestamps: true }
 );
 
 urlSchema.index({ user: 1, createdAt: -1 });
+urlSchema.index({ user: 1, clicks: -1 });
 urlSchema.index({ user: 1, originalUrl: 1 }, { unique: true });
 
 urlSchema.pre('save', async function () {
