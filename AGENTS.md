@@ -6,10 +6,10 @@
 **Nano URL** is a multi-user full-stack URL shortener with privacy-first click analytics, an editorial landing page, and production-ready deployment configs.
 
 - **Current milestone:** Security-hardened & audited full-stack platform — Landing page, redesigned UI/UX, full click analytics engine (shared service, bot filtering, `HEAD` support, 180-day TTL), React Router v7, GitHub Actions CI, and deployment configs.
-- **Deployment status:** Ready to deploy (not yet live-deployed from this repo).
-  - Backend target: Render (`render.yaml`) or Railway.
-  - Frontend target: Vercel (`client/vercel.json`).
-  - Database target: MongoDB Atlas.
+- **Deployment status:** Live in production.
+  - Frontend (Vercel): `https://nano-url-iota.vercel.app` (`client/vercel.json`)
+  - Backend (Railway): `https://nano-url-api-production.up.railway.app` (`/health` verified)
+  - Database (MongoDB Atlas): `nano-url` database with least-privilege `readWrite` user
 - **Last verified:** Automated backend suite (`npm --prefix server test`), frontend production build (`npm --prefix client run build`), production dependency audits, and live browser preview.
 
 ## 2. Repository Map
@@ -18,6 +18,8 @@
 nano-url/
 ├── AGENTS.md                 # Agent working memory, invariants, backlog (this file)
 ├── README.md                 # Concise human-facing documentation
+├── docs/
+│   └── landing-preview.png   # Live landing page screenshot used in README.md
 ├── render.yaml               # Render Web Service blueprint (rootDir: server)
 ├── package.json              # Root scripts (dev, build, test, install:all)
 ├── package-lock.json         # Root lockfile
@@ -105,12 +107,11 @@ nano-url/
 
 ## 6. Next Priorities / Backlog
 Only add new feature code when requested. Suggested order:
-1. Deploy live (MongoDB Atlas + Render/Railway + Vercel) and run end-to-end production smoke tests.
-2. Evaluate upgrading `mongoose@8` -> `mongoose@9` when ready for a major DB driver migration (fixes remaining transitive `mongodb` advisories in `npm audit`).
-3. Optional custom short domain connected to API + `SHORT_BASE_URL` / `VITE_SHORT_BASE_URL`.
-4. Password reset, email verification, and account management flows (consider migrating auth to `HttpOnly` cookies if sharing parent domain).
-5. Error tracking (Sentry) and phishing/safe-browsing domain blocklist if opened publicly.
-6. Product features (when requested): custom aliases, QR codes, URL expiration, URL edit, bulk creation.
+1. Evaluate upgrading `mongoose@8` -> `mongoose@9` when ready for a major DB driver migration (fixes remaining transitive `mongodb` advisories in `npm audit`).
+2. Optional custom short domain connected to API + `SHORT_BASE_URL` / `VITE_SHORT_BASE_URL`.
+3. Password reset, email verification, and account management flows (consider migrating auth to `HttpOnly` cookies if sharing parent domain).
+4. Error tracking (Sentry) and phishing/safe-browsing domain blocklist if opened publicly.
+5. Product features (when requested): custom aliases, QR codes, URL expiration, URL edit, bulk creation.
 
 ## 7. Session Update Protocol
 When making structural changes, adding features, or completing deployment milestones:

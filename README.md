@@ -2,6 +2,11 @@
 
 A full-stack URL shortener with privacy-first click analytics, built with React, Express, and MongoDB.
 
+- **Live App:** [nano-url-iota.vercel.app](https://nano-url-iota.vercel.app)
+- **API Status:** [Health Check](https://nano-url-api-production.up.railway.app/health)
+
+[![Nano URL Landing Page](docs/landing-preview.png)](https://nano-url-iota.vercel.app)
+
 ## Highlights
 
 - **Landing page & workspace** — Editorial landing page, responsive link dashboard, search, sorting, pagination, one-click copy, and slide-over analytics drawer.
@@ -13,7 +18,7 @@ A full-stack URL shortener with privacy-first click analytics, built with React,
 
 | Layer | Technology |
 | --- | --- |
-| Client | React 18, Vite 5, React Router 6 |
+| Client | React 18, Vite 5, React Router 7 |
 | API | Node.js (>=18), Express 4 |
 | Database | MongoDB, Mongoose 8 |
 | Security | JWT, bcryptjs, Helmet, express-rate-limit, express-validator |
